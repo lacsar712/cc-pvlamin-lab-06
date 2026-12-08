@@ -67,6 +67,12 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
             (status, now_iso(), item_id),
         )
         conn.commit()
+    # 分区齐套时点：旁路影子票转只读归档，边框改读已齐温区集合
+    if status == "已完成":
+        from services import zone_kit
+        detail = zone_kit.partition_detail(str(old.get("batch_no")))
+        if detail["complete"]:
+            zone_kit.archive_shadows(str(old.get("batch_no")))
     audit("cure_zone", item_id, "status", transition_note("cure_zone", str(old.get("status")), status), actor)
     item = get_item(item_id)
     if not item:

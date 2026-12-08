@@ -5,6 +5,46 @@ from __future__ import annotations
 from typing import Any
 
 from db import audit, connect, now_iso
+from services import zone_kit
+
+
+def formal_el_set(batch_no: str) -> list[dict[str, Any]]:
+    """边框封装席的 EL 正式读集合：温区不齐时恒为空，影子票永不纳入。"""
+    detail = zone_kit.partition_detail(batch_no)
+    if not detail["complete"]:
+        return []
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM el_inspect WHERE batch_no=? ORDER BY id ASC",
+            (batch_no,),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def pending_card(batch_no: str) -> dict[str, Any]:
+    """边框候审卡片：齐套 + 存在正式 EL 才可封装，否则给出缺口原因。"""
+    detail = zone_kit.partition_detail(batch_no)
+    reasons: list[str] = list(detail["gap_reasons"])
+    formal = formal_el_set(batch_no)
+    if detail["complete"] and not formal:
+        reasons.append(f"批号{batch_no}温区已齐套但无EL正式检测结果，不可封装")
+    with connect() as conn:
+        shadow_rows = conn.execute(
+            "SELECT COUNT(*) AS c FROM el_shadow WHERE batch_no=? AND archived=0",
+            (batch_no,),
+        ).fetchone()["c"]
+    if shadow_rows:
+        reasons.append(f"存在{shadow_rows}张不齐影子检测票(只读归档，不具正式效力)")
+    return {
+        "batch_no": batch_no,
+        "packable": detail["complete"] and bool(formal),
+        "zone_complete": detail["complete"],
+        "zone_complete_count": detail["complete_count"],
+        "zone_expected_count": detail["expected_count"],
+        "formal_el_count": len(formal),
+        "shadow_count": shadow_rows,
+        "reasons": reasons,
+    }
 
 
 def list_items(limit: int = 200) -> list[dict[str, Any]]:
@@ -32,6 +72,12 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
         raise ValueError("seal_mm不能为空")
     if data.get("status") in (None, ""):
         raise ValueError("status不能为空")
+    # 边框自有门闩：温区齐套且 EL 正式读集合非空才准封装，杜绝假绿
+    card = pending_card(str(data["batch_no"]))
+    if not card["packable"]:
+        raise zone_kit.ZoneIncomplete(
+            "边框封装被门闩拦截：" + "；".join(card["reasons"])
+        )
     data["seal_mm"] = float(data["seal_mm"])
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()

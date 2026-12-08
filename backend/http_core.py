@@ -128,6 +128,14 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
         except PermissionError:
             return json_bytes({"error": "未登录"}, 401) + (None, None, None)
         return json_bytes(gate.board()) + (None, None, None)
+    if method == "GET" and path.startswith("/api/gate/zone"):
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import zone_kit
+        ref = req.query.get("ref") or req.query.get("batch_no") or ""
+        return json_bytes(zone_kit.gate_bundle(ref)) + (None, None, None)
 
     from services import API_MAP
     for slug, modname in API_MAP.items():
@@ -156,6 +164,12 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
                 item = svc.create_item(body or {}, u["username"])
             except ValueError as e:
                 return json_bytes({"error": str(e)}, 400) + (None, None, None)
+            except Exception as e:
+                # 温区门闩 / 旁路关闭 / 同炉争用：业务拒绝而非请求格式错误
+                ename = type(e).__name__
+                if ename in {"ZoneIncomplete", "ZoneComplete", "ContentionConflict"}:
+                    return json_bytes({"error": str(e), "code": ename}, 409) + (None, None, None)
+                raise
             return json_bytes({"item": item}) + (None, None, None)
         if path.startswith(base + "/") and path.endswith("/status") and method == "POST":
             try:

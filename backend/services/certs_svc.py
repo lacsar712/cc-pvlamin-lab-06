@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from db import audit, connect, now_iso
+from services import zone_kit
 
 
 def list_items(limit: int = 200) -> list[dict[str, Any]]:
@@ -32,6 +33,8 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
         raise ValueError("power_w不能为空")
     if data.get("status") in (None, ""):
         raise ValueError("status不能为空")
+    # 签发门闩：温区分区未齐前禁止预绑
+    zone_kit.assert_zones_complete(str(data["batch_no"]))
     data["power_w"] = float(data["power_w"])
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()

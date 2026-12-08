@@ -32,3 +32,9 @@ th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
 .main-pad{padding-bottom:72px}
 .brand{font-weight:700;color:var(--accent);margin-right:8px}
 
+.zone-head{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.zone-zones{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.gap-reasons{margin:6px 0 10px;padding-left:18px;color:#d08a5a;font-size:13px}
+#zone-gate h4{margin:14px 0 6px;font-size:14px}
+#zone-gate table{margin-bottom:8px}
+

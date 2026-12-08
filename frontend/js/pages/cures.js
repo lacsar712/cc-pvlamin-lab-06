@@ -31,6 +31,8 @@
         PV.renderReadiness(document.getElementById("readiness-box"), out.readiness);
       } catch (ex) { PV.flash(ex, true); }
     };
+    document.getElementById("btn-zone").onclick = () =>
+      PV.refreshZoneGate("zone-ref", "zone-gate").catch((e) => PV.flash(e, true));
   }
   function start() {
     bind();

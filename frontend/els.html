@@ -26,6 +26,7 @@
         <label>batch_no<input name="batch_no" type="text" required /></label>
         <label>dark_pct<input name="dark_pct" type="number" required /></label>
         <label>status<input name="status" type="text" required /></label>
+        <label>拍图路由<select name="route"><option value="main">主路（齐套才放行）</option><option value="bypass">旁路（不齐偷拍·影子票）</option></select></label>
         <label>note<input name="note" type="text" /></label>
         <button type="submit" data-write-only>提交写入</button>
       </form>
@@ -42,6 +43,14 @@
       </div>
       <pre id="cross-out" class="mono"></pre>
       <div id="readiness-box" class="muted" style="margin-top:10px"></div>
+    </section>
+    <section class="card">
+      <h2>温区齐套缺口（EL 分镜附页）</h2>
+      <div class="row">
+        <label>炉批号<input id="zone-ref" placeholder="批号/引用" /></label>
+        <button type="button" id="btn-zone">查缺口</button>
+      </div>
+      <div id="zone-gate" class="muted">分区未齐前禁写 EL 主档；旁路影子票在此显影</div>
     </section>
     <section class="card">
       <h2>阻断队列（只读）</h2>

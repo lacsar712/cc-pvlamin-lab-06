@@ -34,7 +34,13 @@ def _token_from(request) -> str | None:
     try:
         headers = request.headers
         if hasattr(headers, "get"):
-            return _norm_token(headers.get(TOKEN_HDR) or headers.get(TOKEN_HDR.lower()))
+            # 不同服务器/框架对头键规范化不同（Falcon 3 为全大写 X-PVLAMIN-TOKEN，
+            # WSGI environ 为 HTTP_X_PVLAMIN_TOKEN），多种命名一并兼容
+            for key in (TOKEN_HDR, TOKEN_HDR.upper(), TOKEN_HDR.lower(),
+                        "HTTP_X_PVLAMIN_TOKEN", "x-pvlamin-token"):
+                found = _norm_token(headers.get(key))
+                if found:
+                    return found
     except Exception:
         pass
     return None

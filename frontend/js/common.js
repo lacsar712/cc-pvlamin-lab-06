@@ -58,6 +58,42 @@ window.PV = {
       `<div class="chip ${c.ok ? "ok" : "warn"}">${c.title}: ${c.ok ? "可继续" : "阻断"}</div> <span class="muted">${c.detail}</span><br/>`
     ).join("");
   },
+  renderZoneGate(el, data) {
+    if (!el) return;
+    if (!data || !data.zone_detail) {
+      el.innerHTML = '<p class="muted">输入批号后显示温区齐套缺口</p>';
+      return;
+    }
+    const zd = data.zone_detail;
+    const zoneChips = (zd.zones || []).map(z =>
+      `<span class="chip ${z.gap ? "warn" : "ok"}">${z.zone_no}: ${z.status}${z.gap ? " · 缺口" : ""}</span>`
+    ).join(" ");
+    const card = data.frame_card;
+    const shadowRows = (data.shadows || []).map(s =>
+      `<tr><td>${s.ticket_no}</td><td>${s.track}</td><td>${s.el_no}</td><td>${s.dark_pct}</td><td>${s.status}</td><td>${s.archived ? "只读归档" : "不齐在途"}</td></tr>`
+    ).join("");
+    const formalRows = (data.formal_els || []).map(f =>
+      `<tr><td>${f.el_no}</td><td>${f.dark_pct}</td><td>${f.status}</td></tr>`
+    ).join("");
+    el.innerHTML =
+      `<div class="zone-head"><span class="chip ${zd.complete ? "ok" : "warn"}">温区齐套 ${zd.complete_count}/${zd.expected_count}</span>` +
+      (zd.complete ? "" : `<span class="chip warn">缺口 ${zd.gap_count}</span>`) +
+      `</div><div class="zone-zones">${zoneChips || '<span class="muted">无分区记录</span>'}</div>` +
+      (zd.gap_reasons && zd.gap_reasons.length ? `<ul class="gap-reasons">${zd.gap_reasons.map(r => `<li>${r}</li>`).join("")}</ul>` : "") +
+      `<h4>EL 分镜附页（影子票·只读）</h4>` +
+      (shadowRows ? `<table><thead><tr><th>票号</th><th>轨</th><th>el_no</th><th>dark_pct</th><th>状态</th><th>归档</th></tr></thead><tbody>${shadowRows}</tbody></table>` : '<p class="muted">无影子票</p>') +
+      `<h4>EL 正式读集合（边框可读）</h4>` +
+      (formalRows ? `<table><thead><tr><th>el_no</th><th>dark_pct</th><th>状态</th></tr></thead><tbody>${formalRows}</tbody></table>` : '<p class="chip warn">正式读集合为空（不齐分区禁入）</p>') +
+      (card ? `<h4>边框候审卡片</h4><div class="chip ${card.packable ? "ok" : "warn"}">${card.packable ? "可封装" : "候审阻断"}</div>` +
+        `<ul class="gap-reasons">${(card.reasons || []).map(r => `<li>${r}</li>`).join("")}</ul>` : "");
+  },
+  async refreshZoneGate(refInputId, outId) {
+    const ref = (document.getElementById(refInputId).value || "").trim();
+    const out = document.getElementById(outId);
+    if (!ref) { this.renderZoneGate(out, null); return; }
+    const data = await this.get("/api/gate/zone?ref=" + encodeURIComponent(ref));
+    this.renderZoneGate(out, data);
+  },
   async get(url) {
     const r = await fetch(url, { credentials: "same-origin", headers: this.headers() });
     if (r.status === 401) { this.setToken(""); location.href = "/login"; throw new Error("未登录"); }

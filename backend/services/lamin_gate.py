@@ -3,6 +3,7 @@
 from __future__ import annotations
 from typing import Any
 from db import connect
+from services import zone_kit
 
 
 def snapshot(ref: str = "") -> dict[str, Any]:
@@ -26,13 +27,40 @@ def snapshot(ref: str = "") -> dict[str, Any]:
             "ok": ok,
             "detail": ("已有记录" if ok else "尚无记录") + (f" · 引用={ref}" if ref else ""),
         })
+    # 温区分区缺口：固化目录 / EL 分镜附页 / 边框候审卡片三处共用同一缺口视图
+    zone_gate = zone_kit.gate_bundle(ref) if ref else None
+    if zone_gate and zone_gate.get("zone_detail"):
+        zd = zone_gate["zone_detail"]
+        checks.append({
+            "title": "温区齐套",
+            "ok": bool(zd["complete"]),
+            "detail": f"{zd['complete_count']}/{zd['expected_count']} 分区齐套"
+                      + ("" if zd["complete"] else " · 缺口=" + ",".join(
+                          z["zone_no"] for z in zd["zones"] if z["gap"]))
+                      + (f" · 引用={ref}" if ref else ""),
+        })
+        checks.append({
+            "title": "EL正式读集合",
+            "ok": bool(zone_gate.get("formal_els")),
+            "detail": f"正式EL {len(zone_gate.get('formal_els') or [])} 笔 · "
+                      f"影子票 {len(zone_gate.get('shadows') or [])} 笔(只读)"
+                      + (f" · 引用={ref}" if ref else ""),
+        })
+        card = zone_gate.get("frame_card")
+        if card:
+            checks.append({
+                "title": "边框候审",
+                "ok": bool(card["packable"]),
+                "detail": "可封装" if card["packable"] else "候审阻断 · " + "；".join(card["reasons"]),
+            })
     from services.rules import rules_bundle
     return {
         "ref": ref,
         "pages": out,
+        "zone_gate": zone_gate,
         "rules": rules_bundle(),
         "readiness": {
-            "summary_zh": "联读齐套概览（基线占位，功能题再钉门闩）",
+            "summary_zh": "联读齐套概览（温区分区未齐前禁写 EL 主档；固化目录/EL分镜/边框候审同显缺口）",
             "checks": checks,
         },
     }
